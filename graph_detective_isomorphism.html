@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graph Detective – Isomorphism Challenge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f5f7fb;color:#172033}
+header{background:linear-gradient(135deg,#243b80,#536dfe);color:white;padding:24px;text-align:center}
+header h1{margin:0 0 6px;font-size:30px} header p{margin:0;opacity:.9}
+.container{max-width:1050px;margin:20px auto;padding:0 16px}
+.card{background:white;border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 6px 20px #00000012}
+.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{flex:1;min-width:130px;background:#eef2ff;padding:14px;border-radius:12px;text-align:center;font-weight:bold}
+.levels{display:flex;gap:8px;flex-wrap:wrap}.level{border:0;border-radius:10px;padding:10px 14px;background:#e9ecf7;cursor:pointer;font-weight:bold}.level.active{background:#536dfe;color:white}
+.question{font-size:21px;font-weight:bold;margin:10px 0 15px}
+.graphs{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+.graphbox{flex:1;min-width:300px;text-align:center;border:2px solid #e4e8f2;border-radius:15px;padding:12px}
+svg{width:100%;max-width:350px;height:250px;background:#fafbff;border-radius:12px}
+.edge{stroke:#65718a;stroke-width:3}.node{fill:white;stroke:#536dfe;stroke-width:3}.label{font-size:16px;font-weight:bold;fill:#172033}
+.options{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:15px}
+button.answer{border:0;border-radius:12px;padding:13px 22px;font-size:16px;font-weight:bold;cursor:pointer;background:#536dfe;color:white}
+button.answer:hover{transform:translateY(-1px)}
+.feedback{margin-top:15px;padding:13px;border-radius:12px;display:none;font-weight:bold}
+.good{background:#e7f7ed;color:#176b3a}.bad{background:#fff0f0;color:#a52222}
+.mapping{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:15px 0}
+select{padding:9px;border-radius:8px;border:1px solid #ccd3e2;font-size:15px}
+.small{font-size:14px;color:#59657a}
+.next{display:block;margin:16px auto 0;border:0;border-radius:12px;padding:12px 24px;background:#172033;color:white;cursor:pointer;font-weight:bold}
+.hidden{display:none}.result{text-align:center;font-size:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>🕵️ Graph Detective</h1>
+<p>The Isomorphism Challenge – Discrete Mathematics</p>
+</header>
+
+<div class="container">
+<div class="card">
+<div class="stats">
+<div class="stat">⭐ Score<br><span id="score">0</span></div>
+<div class="stat">🎯 Question<br><span id="qno">1</span>/6</div>
+<div class="stat">🏆 Level<br><span id="levelname">Level 1</span></div>
+</div>
+</div>
+
+<div class="card">
+<div class="levels">
+<button class="level active" onclick="setLevel(1)">🟢 Level 1</button>
+<button class="level" onclick="setLevel(2)">🟡 Level 2</button>
+<button class="level" onclick="setLevel(3)">🔴 Level 3</button>
+</div>
+</div>
+
+<div class="card" id="game"></div>
+</div>
+
+<script>
+let score=0, q=0, level=1;
+const questions=[
+ {type:1, title:"Are these two drawings the same graph?", ans:"yes",
+  explain:"Yes! The drawing looks different, but each vertex has the same connections. A graph can be redrawn without changing its structure."},
+ {type:1, title:"Look carefully at the degrees. Are these graphs isomorphic?", ans:"yes",
+  explain:"Yes. Both graphs have degree sequence 3, 2, 2, 2, 1. The appearance changed, but the structure did not."},
+ {type:2, title:"Which vertex in Graph B corresponds to vertex A?", ans:"1",
+  explain:"Vertex A has degree 3. In Graph B, vertex 1 is the only vertex with degree 3, so A ↔ 1."},
+ {type:2, title:"Which vertex in Graph B corresponds to vertex C?", ans:"3",
+  explain:"Vertex C is adjacent to A and D. Vertex 3 has the matching neighbourhood in Graph B."},
+ {type:3, title:"Isomorphic or NOT Isomorphic?", ans:"no",
+  explain:"NOT isomorphic. The first graph has degree sequence 2,2,2,2; the second has 3,2,2,1. Their degree sequences differ."},
+ {type:3, title:"Isomorphic or NOT Isomorphic?", ans:"yes",
+  explain:"Isomorphic! Both graphs have the same degree sequence and the same adjacency structure; only the drawing is different."}
+];
+
+function setLevel(n){
+ level=n;q=(n-1)*2;
+ document.querySelectorAll(".level").forEach((b,i)=>b.classList.toggle("active",i===n-1));
+ document.getElementById("levelname").textContent="Level "+n;
+ render();
+}
+function svgGraph(kind){
+ if(kind==="A") return `<svg viewBox="0 0 330 230">
+ <line class="edge" x1="70" y1="55" x2="165" y2="35"/><line class="edge" x1="165" y1="35" x2="260" y2="70"/>
+ <line class="edge" x1="260" y1="70" x2="245" y2="175"/><line class="edge" x1="245" y1="175" x2="100" y2="180"/>
+ <line class="edge" x1="100" y1="180" x2="70" y2="55"/>
+ <circle class="node" cx="70" cy="55" r="22"/><circle class="node" cx="165" cy="35" r="22"/><circle class="node" cx="260" cy="70" r="22"/><circle class="node" cx="245" cy="175" r="22"/><circle class="node" cx="100" cy="180" r="22"/>
+ <text class="label" x="64" y="61">A</text><text class="label" x="159" y="41">B</text><text class="label" x="254" y="76">C</text><text class="label" x="239" y="181">D</text><text class="label" x="94" y="186">E</text></svg>`;
+ return `<svg viewBox="0 0 330 230">
+ <line class="edge" x1="65" y1="115" x2="145" y2="45"/><line class="edge" x1="145" y1="45" x2="260" y2="70"/>
+ <line class="edge" x1="260" y1="70" x2="210" y2="180"/><line class="edge" x1="210" y1="180" x2="75" y2="185"/>
+ <line class="edge" x1="75" y1="185" x2="65" y2="115"/>
+ <circle class="node" cx="65" cy="115" r="22"/><circle class="node" cx="145" cy="45" r="22"/><circle class="node" cx="260" cy="70" r="22"/><circle class="node" cx="210" cy="180" r="22"/><circle class="node" cx="75" cy="185" r="22"/>
+ <text class="label" x="59" y="121">1</text><text class="label" x="139" y="51">2</text><text class="label" x="254" y="76">3</text><text class="label" x="204" y="186">4</text><text class="label" x="69" y="191">5</text></svg>`;
+}
+function render(){
+ let i=q, data=questions[i];
+ let html=`<div class="question">${data.title}</div>`;
+ html+=`<div class="graphs"><div class="graphbox"><b>Graph A</b>${svgGraph("A")}</div><div class="graphbox"><b>Graph B</b>${svgGraph("B")}</div></div>`;
+ if(data.type===2){
+  html+=`<p class="small" style="text-align:center">Use degree and neighbouring vertices as clues.</p>
+  <div class="options"><button class="answer" onclick="check('1')">Vertex 1</button><button class="answer" onclick="check('2')">Vertex 2</button><button class="answer" onclick="check('3')">Vertex 3</button><button class="answer" onclick="check('4')">Vertex 4</button></div>`;
+ } else {
+  html+=`<div class="options"><button class="answer" onclick="check('yes')">✅ Isomorphic</button><button class="answer" onclick="check('no')">❌ Not Isomorphic</button></div>`;
+ }
+ html+=`<div id="feedback" class="feedback"></div><button id="next" class="next hidden" onclick="nextQ()">Next Question →</button>`;
+ document.getElementById("game").innerHTML=html;
+ document.getElementById("qno").textContent=(q%2)+1;
+}
+function check(ans){
+ const data=questions[q], f=document.getElementById("feedback");
+ if(ans===data.ans){score+=10;f.className="feedback good";f.textContent="🎉 Correct! "+data.explain}
+ else{f.className="feedback bad";f.textContent="💡 Not quite. "+data.explain}
+ document.getElementById("score").textContent=score;
+ f.style.display="block";document.getElementById("next").classList.remove("hidden");
+ document.querySelectorAll(".answer").forEach(b=>b.disabled=true);
+}
+function nextQ(){
+ if(q%2===1){
+   if(level===3){showResult();return;}
+   level++;q=level===2?2:4;
+   document.querySelectorAll(".level").forEach((b,i)=>b.classList.toggle("active",i===level-1));
+   document.getElementById("levelname").textContent="Level "+level;
+ } else q++;
+ render();
+}
+function showResult(){
+ document.getElementById("game").innerHTML=`<div class="result"><h2>🏆 Challenge Complete!</h2><p>Your score: <b>${score}/60</b></p><p>${score>=50?"🌟 Excellent! You are a Graph Detective!":score>=30?"👏 Good work! Review degree sequences and mappings.":"📚 Keep practising. Focus on degree and adjacency."}</p><button class="next" onclick="score=0;q=0;level=1;document.getElementById('score').textContent=0;setLevel(1)">Play Again</button></div>`;
+}
+render();
+</script>
+</body>
+</html>
